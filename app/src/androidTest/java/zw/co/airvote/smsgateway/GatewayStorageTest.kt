@@ -23,9 +23,10 @@ class GatewayStorageTest {
         assertEquals(2, SimGate.receivingId(Intent().putExtra(key, 2).putExtra("subscription", 2L)))
     }
 
-    @Test fun acknowledgesQueueExactlyOnceAndErasesDeliveredPayload() = runBlocking {
+    @Test fun acknowledgesQueueExactlyOnceAndErasesDeliveredPayload() = runBlocking<Unit> {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Room.inMemoryDatabaseBuilder(context, GatewayDatabase::class.java).build().use { db ->
+        val db = Room.inMemoryDatabaseBuilder(context, GatewayDatabase::class.java).build()
+        try {
             val dao = db.queue()
             val body = "Synthetic SMS test"
             val encrypted = Vault.seal(body, "receipt-one")
@@ -38,6 +39,8 @@ class GatewayStorageTest {
             dao.update("receipt-one", "Delivered")
             assertEquals(0, dao.undelivered())
             assertNull(dao.recent().first().single().payload)
+        } finally {
+            db.close()
         }
     }
 }
